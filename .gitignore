@@ -1,0 +1,13 @@
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+.venv/
+
+# the course data is not ours to share (see the README); only our saved Earth Engine outputs are in the repository
+raw_data/*
+!raw_data/cropland/
+raw_data/cropland/eda/national.npz
+
+# the 450 sample boxes' images are not in the repository (the 30 pilot boxes' images are, for the tool demo)
+cropland/label_tool/img/S*.webp
+cropland/labels/*.tmp

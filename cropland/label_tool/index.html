@@ -1,0 +1,563 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cropland Labelling</title>
+<style>
+:root{--bg:#f3f5f1;--card:#fff;--ink:#18211b;--ink2:#4f5c54;--line:#d5dcd4;--crop:#b98200;--crop-soft:#f6e6b8;--fallow:#7a5c2e;--fallow-soft:#eadfcc;--no:#1d6f8c;--no-soft:#d6eaf1;--warn:#a3470f;--warn-soft:#f7e0d0;
+  font:15px/1.45 "Segoe UI",system-ui,sans-serif;color:var(--ink);background:var(--bg)}
+*{box-sizing:border-box} body{margin:0}
+header{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:8px 16px;background:var(--card);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
+header b{font-size:1.02rem;margin-right:6px}
+select,button,textarea{font:inherit}
+select,textarea{padding:3px 8px;border:1px solid var(--line);border-radius:6px;background:#fff}
+button{padding:4px 11px;border:1px solid var(--line);border-radius:6px;background:#fff;cursor:pointer}
+button.primary{background:var(--ink);color:#fff;border-color:var(--ink)}
+button:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--no);outline-offset:1px}
+.prog{margin-left:auto;color:var(--ink2);font-variant-numeric:tabular-nums;font-size:.9rem}
+.keys{padding:5px 16px;background:var(--ink);color:#e6ede7;font-size:.8rem;display:flex;flex-wrap:wrap;gap:4px 16px}
+kbd{font:600 .78rem ui-monospace,monospace;background:#fff;color:var(--ink);border-radius:3px;padding:0 4px}
+.keys kbd{background:#e6ede7}
+main{display:grid;grid-template-columns:minmax(0,1fr) 370px;gap:14px;padding:14px 16px;max-width:1520px;margin:0 auto}
+@media (max-width:1000px){main{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.card h3{margin:0 0 6px;font-size:.9rem}
+.strip img{display:block;width:100%;height:auto;border-radius:4px;cursor:zoom-in}
+.strip .y24 img{opacity:.92}
+.yr{font-size:.8rem;color:var(--ink2);margin:8px 0 3px}
+.row2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;margin-top:14px}
+@media (max-width:700px){.row2{grid-template-columns:1fr}}
+.hires img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:4px;background:#ddd}
+.hires .frame{position:relative;aspect-ratio:1}
+.hires .frame img{height:100%}
+.mwrap{position:relative;line-height:0}
+.mwrap svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.hires .spotmark{position:absolute;border:2px solid;box-shadow:0 0 0 1px rgba(0,0,0,.6);pointer-events:none;font:700 10px/1 sans-serif;color:#fff;text-shadow:0 0 2px #000}
+.hires .boxmark{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);border:2px solid #ffe600;box-shadow:0 0 0 1px rgba(0,0,0,.45);pointer-events:none}
+.links a{margin-right:10px;color:var(--no)}
+.q{padding:7px 0;border-bottom:1px solid var(--line)}
+.q:last-of-type{border-bottom:0}
+.q p{margin:0 0 4px;font-size:.88rem}
+.q.next{background:linear-gradient(90deg,var(--crop-soft),transparent 70%);margin:0 -12px;padding-inline:12px}
+.q.off{opacity:.4}
+.opts{display:flex;gap:5px;flex-wrap:wrap}
+.opts label{display:flex;gap:4px;align-items:center;padding:2px 9px;border:1px solid var(--line);border-radius:99px;cursor:pointer;font-size:.86rem;background:#fff}
+.opts input{margin:0}
+.opts label:has(input:checked){background:var(--ink);color:#fff;border-color:var(--ink)}
+.opts label:has(input:disabled){cursor:default}
+.opts kbd{font-size:.7rem;padding:0 3px}
+.sugg{margin:8px 0;padding:7px 10px;border-radius:8px;background:var(--bg);font-size:.88rem}
+.sugg.crop{background:var(--crop-soft)} .sugg.fallow{background:var(--fallow-soft)} .sugg.no{background:var(--no-soft)} .sugg.unsure{background:var(--warn-soft)}
+.final .opts label{font-size:.93rem;padding:4px 12px}
+.nav{display:flex;gap:8px;margin-top:8px}
+.muted{color:var(--ink2);font-size:.82rem}
+svg text{font-size:11px;fill:var(--ink2)}
+.list{display:flex;flex-wrap:wrap;gap:3px;margin-top:6px}
+.list button{padding:1px 6px;font-size:.75rem;font-variant-numeric:tabular-nums}
+.list button.done{background:#dcebd9;border-color:#b6d3b1}
+.list button.done.crop{background:var(--crop-soft);border-color:#e2c46a}
+.list button.cur{outline:2px solid var(--ink)}
+.list button.later{background:var(--warn-soft);border-color:#e5b892}
+.zoomgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+#zoomdlg{max-width:min(1500px,97vw)}
+.ovframe{position:relative;aspect-ratio:1;overflow:hidden;border-radius:4px;background:#ddd}
+.ovframe img{width:100%;height:100%;object-fit:cover;display:block}
+.ovframe canvas{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);aspect-ratio:auto !important;border-radius:0 !important;background:none !important}
+.ovframe .boxmark{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);border:2px solid #ffe600;box-shadow:0 0 0 1px rgba(0,0,0,.45);pointer-events:none}
+.ovctl{display:flex;align-items:center;gap:6px}
+.ovctl input{flex:1;min-width:60px}
+@media (max-width:900px){.zoomgrid{grid-template-columns:1fr}}
+.zoomgrid canvas{width:100%;aspect-ratio:1;image-rendering:pixelated;border-radius:4px;background:#ddd}
+.olddate{color:var(--warn)}
+.seasondate{color:#2f7d4a}
+.ndvi{display:grid;grid-template-columns:minmax(0,1fr) 92px;gap:8px;align-items:start}
+.ndvi .pmap{font-size:.72rem;color:var(--ink2);text-align:center}
+.ndvi .pmap svg{width:92px;height:92px;display:block}
+.plegend span{white-space:nowrap}
+.empty{padding:40px;text-align:center}
+.banner{margin:10px 16px 0;padding:8px 12px;border-radius:8px;background:var(--warn-soft);color:var(--warn);font-size:.9rem}
+dialog{border:0;border-radius:12px;max-width:min(1100px,95vw);padding:16px 18px}
+dialog::backdrop{background:rgba(0,0,0,.4)}
+.ex{display:grid;grid-template-columns:120px 1fr;gap:10px;align-items:start;padding:8px 0;border-bottom:1px solid var(--line)}
+.ex img{width:100%;border-radius:4px}
+</style>
+</head>
+<body>
+<header>
+  <b id="title">Cropland labelling · 2025</b><span id="mode" class="muted"></span>
+  <label>Set <select id="set"></select></label>
+  <label>Labeller <select id="who"><option value="">choose…</option><option>B</option><option>C</option><option>D</option><option>E</option><option>A</option></select></label>
+  <button id="examples">Examples &amp; guide</button>
+  <button id="export" class="primary">Export CSV</button>
+  <span class="prog" id="prog"></span>
+</header>
+<div class="keys">
+  <span>Cover: <kbd>W</kbd> water <kbd>B</kbd> buildings <kbd>T</kbd> trees <kbd>O</kbd> open land</span>
+  <span>Next cue: <kbd>Y</kbd> yes <kbd>N</kbd> no <kbd>K</kbd> can't tell</span>
+  <span>Change label: <kbd>C</kbd> crop <kbd>F</kbd> fallow <kbd>X</kbd> not crop <kbd>U</kbd> unsure · confidence <kbd>1</kbd><kbd>2</kbd><kbd>3</kbd></span>
+  <span>Cropland share of box: <kbd>0</kbd> none <kbd>6</kbd> &lt;10% <kbd>7</kbd> 10–25% <kbd>8</kbd> 25–50% <kbd>9</kbd> &gt;50%</span>
+  <span><kbd>Enter</kbd> save &amp; next · <kbd>←</kbd><kbd>→</kbd> move · <kbd>V</kbd> true/false colour · <kbd>R</kbd> reset point · <kbd>L</kbd> come back later · click a month to enlarge it</span>
+</div>
+<div id="banner"></div>
+<div id="app"></div>
+<dialog id="exdlg"><div id="exbody"></div><p><button id="exclose">Close</button></p></dialog>
+<dialog id="zoomdlg"><div id="zoombody"></div><p class="nav"><button id="zprev">← month</button><button id="znext">month →</button><button id="zclose">Close (Esc)</button></p></dialog>
+
+<script src="config.js"></script>
+<script src="data_pilot.js"></script>
+<script src="data_sample.js"></script>
+<script src="examples.js"></script>
+<script>
+(function(){
+const SETS = {pilot: window.POINTS_PILOT || [], sample: window.POINTS_SAMPLE || []};
+const LOCAL_SERVER = location.protocol.startsWith("http") && /^(localhost|127\.0\.0\.1)$/.test(location.hostname);   // label_server.py on this computer
+if (location.protocol.startsWith("http") && !LOCAL_SERVER) SETS.sample = [];   // online demo: only the pilot boxes come with their images
+const EXAMPLES = window.EXAMPLES || [];
+const MONTHS = "JFMAMJJASOND".split("");
+// where and when: label_tool/config.js, written by 04_image_strips.py from cropland/config/<name>.toml (REUSE.md)
+const CFG = window.TOOL_CONFIG || {}, YEAR = CFG.year || 2025, PREV = YEAR - 1;
+const IM = String(CFG.image_month || 9).padStart(2, "0"), IM_END = new Date(YEAR, +IM, 0).getDate();
+const MON3 = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" ");
+const $ = id => document.getElementById(id);
+const setSel = $("set"), whoSel = $("who"), app = $("app");
+$("title").textContent = `Cropland labelling · ${YEAR}`;
+if (CFG.labellers) whoSel.innerHTML = `<option value="">choose…</option>` + CFG.labellers.map(n => `<option>${n}</option>`).join("");
+Object.keys(SETS).forEach(k => { if (SETS[k].length) setSel.add(new Option(`${k} (${SETS[k].length})`, k)); });
+
+const safe = {get(k,d){ try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch(e){ return d; } },
+              set(k,v){ try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch(e){ return false; } }};
+const last = safe.get("cropland-last", {});
+if (last.set && SETS[last.set]?.length) setSel.value = last.set;
+if (last.who) whoSel.value = last.who;
+
+const key = () => `cropland-labels-${setSel.value}-${whoSel.value}`;
+let labels = {}, idx = 0, started = Date.now(), view = "tc", ans = {}, sinceExport = 0;
+
+// The labelling key of METHODOLOGY.md section 4
+// The box is crop when there is cropland ANYWHERE in it: the cues are about the most field-like patch in the box.
+const BOX_M = CFG.box_m || 210;      // the labelled unit, as in common.BOX_M: the outer yellow box, 21 x 21 pixels
+const COVER = [["water","no open land: mostly water","W"],["settlement","no open land: mostly buildings / road","B"],["trees","no open land: mostly trees / shrub","T"],["open","some open land (field or grass)","O"]];
+const CUES = [
+  ["cue_a_bare","a. Is any patch in the box bare, tilled soil in Apr–May (light, even, not a dark burn)?"],
+  ["cue_b_greenup","b. Does that patch green up between Jun and Aug?"],
+  ["cue_c_harvest","c. Does it brown or get cleared Aug–Nov earlier than the grass around it?"],
+  ["cue_d_shape","d. Field shape anywhere in the box: straight edges, rectangles, patchwork?"],
+  ["cue_e_crop2024","e. Was any patch in the box cropped in 2024 (bare in spring, early harvest)?"]
+];
+const AREA_NOTE = {
+  aweil: "<b>Aweil</b> (Northern Bahr el Ghazal): rain-fed sorghum, groundnut, sesame near homesteads; sowing done by late May, sorghum harvest Sep–Oct; rice scheme near Aweil town.",
+  bor_south: "<b>Bor South</b> (Jonglei, Nile floodplain): sorghum and maize on higher ground, flood-recession plots near the river; harvest Sep–Oct, recession crops after the water drops (Nov–Feb).",
+  pilot: "<b>Pilot</b>, Twic county (Warrap): similar to Aweil; rain-fed sorghum, harvest Sep–Oct."
+};
+CUES.forEach(c => { if (CFG.cues && CFG.cues[c[0]]) c[1] = CFG.cues[c[0]]; });      // keys stay, texts from the config
+Object.assign(AREA_NOTE, CFG.area_notes || {});
+const HELP = Object.assign({crop: "<b>crop</b>: at least one field in the box was sown and grown in 2025. Usually bare in Apr–May, green by Jul, brown or cleared in Sep–Oct before the grass around, often with edges. Home gardens count.<br>", fallow: "<b>fallow</b>: the box has a field (edges, plots, or cropped in 2024) but none of it was cropped in 2025: no spring bare soil, no early harvest.<br>"}, CFG.help || {});
+const LABELS = [["crop","C"],["fallow","F"],["not crop","X"],["unsure","U"]];
+// how much of the box is cropland (crop + fallow fields): gives the area estimate without the "any crop" inflation
+const SHARES = [["0","none","0"],["<10","under 10%","6"],["10-25","10–25%","7"],["25-50","25–50%","8"],[">50","over 50%","9"]];
+const SHARE_KEY = {"0":"0","6":"<10","7":"10-25","8":"25-50","9":">50"};
+
+function suggest(a){
+  if (!a.cover) return null;
+  if (a.cover === "water") return ["not crop","water","3"];
+  if (a.cover === "settlement") return ["not crop","settlement","3"];
+  if (a.cover === "trees") return ["not crop","trees/shrub","3"];
+  // cues a-d decide crop; cue e (2024) is only needed when a-d do not say crop
+  if (CUES.slice(0,4).some(([k]) => !a[k])) return null;
+  const y = k => a[k] === "yes", unk = CUES.slice(0,4).filter(([k]) => a[k] === "can't tell").length;
+  if (unk >= 3) return ["unsure","","1"];
+  if (y("cue_d_shape") && (y("cue_a_bare") || y("cue_c_harvest"))) return ["crop","","3"];
+  if (y("cue_a_bare") && y("cue_c_harvest")) return ["crop","","2"];
+  if (!a.cue_e_crop2024) return null;
+  if ((y("cue_d_shape") || y("cue_e_crop2024")) && !y("cue_a_bare") && !y("cue_c_harvest")) return ["fallow","","2"];
+  return ["not crop","grass/bush","2"];
+}
+
+function points(){
+  const all = SETS[setSel.value] || [];
+  return setSel.value === "pilot" ? all : all.filter(p => (p.labellers||[]).includes(whoSel.value));
+}
+
+// NDVI chart: the box's own curve and spread, the ~500 m square as "the grass around" (cue c), and the
+// windows of cues a-c. No score and no place picked out as crop-like: the labeller decides from the images.
+const PATCH_COL = ["#b98200", "#b4332e", "#2f7d4a"], PATCH_NAME = "ABC";
+let show24 = safe.get("cropland-show24", false);
+let showParts = safe.get("cropland-parts", false);
+function chart(p){
+  const W=360,H=166,L=30,R=8,T=18,B=24, step=(W-L-R)/11, x=i=>L+step*i, y=v=>T+(H-T-B)*(1-Math.min(.8,Math.max(0,v))/0.8);
+  const line = (arr, col, dash, w) => { if (!arr) return ""; let d="", pen=false; arr.forEach((v,i)=>{ if(v==null){pen=false;return;} d+=(pen?"L":"M")+x(i).toFixed(1)+","+y(v).toFixed(1); pen=true; }); return `<path d="${d}" fill="none" stroke="${col}" stroke-width="${w||2.2}" ${dash?`stroke-dasharray="${dash}"`:''}/>`; };
+  const dots = (arr, col, r) => arr.map((v,i)=> v==null?"":`<circle cx="${x(i)}" cy="${y(v)}" r="${r}" fill="${col}"/>`).join("");
+  // the months each cue is about, so every part of the chart matches a question of the key
+  let g = (CFG.season_bands || [[3,4,"a · bare","#f1e7d3"],[5,7,"b · green-up","#e5efe1"],[8,10,"c · harvest","#f3e1d6"]]).map(([a,b,t,f]) =>
+    `<rect x="${x(a)-step/2+1}" y="${T}" width="${x(b)-x(a)+step-2}" height="${H-T-B}" fill="${f}"/><text x="${(x(a)+x(b))/2}" y="${T-5}" text-anchor="middle">${t}</text>`).join("");
+  g += [0,0.2,0.4,0.6,0.8].map(v=>`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="#e4e3df"/><text x="${L-4}" y="${y(v)+4}" text-anchor="end">${v.toFixed(1)}</text>`).join("");
+  g += MONTHS.map((m,i)=>`<text x="${x(i)}" y="${H-8}" text-anchor="middle">${m}</text>`).join("");
+  // spread inside the box (10th-90th percentile of its pixels): a small field in grass shows as the lower edge dropping early
+  const band = (lo, hi) => { if (!lo || !hi) return ""; let out = "", run = [];
+    const flush = () => { if (run.length > 1) out += `<path d="M${run.map(i=>x(i).toFixed(1)+","+y(hi[i]).toFixed(1)).join("L")}L${run.slice().reverse().map(i=>x(i).toFixed(1)+","+y(lo[i]).toFixed(1)).join("L")}Z" fill="#5d6b62" fill-opacity=".18"/>`; run = []; };
+    lo.forEach((v,i) => { if (v==null || hi[i]==null) flush(); else run.push(i); }); flush(); return out; };
+  const BOXC = "#2b3a30", parts = (p.patches || []).length > 1 && p.patch_map, onParts = showParts && parts;
+  let lines = band(p.ndvi_p10, p.ndvi_p90);
+  if (show24) lines += onParts ? p.patches.map((q,j) => line(q["ndvi_" + PREV], PATCH_COL[j], "2 3", 1.4)).join("") : line(p["ndvi_" + PREV], BOXC, "2 3", 1.5);
+  lines += line(p.ndvi_500m, "#1d6f8c", "5 3", 1.8);
+  if (onParts) lines += p.patches.map((q,j) => line(q.ndvi, PATCH_COL[j], "", 1.8) + dots(q.ndvi, PATCH_COL[j], 2)).join("");
+  lines += line(p.ndvi, BOXC, "", 2.4) + dots(p.ndvi, BOXC, 2.6);          // the box itself, always drawn
+  let map = "";
+  if (onParts) {
+    const n = Math.round(Math.sqrt(p.patch_map.length)), c = 92 / n;
+    let cells = ""; [...p.patch_map].forEach((k,i) => { cells += `<rect x="${(i % n) * c}" y="${Math.floor(i / n) * c}" width="${c + .2}" height="${c + .2}" fill="${PATCH_COL[+k]}"/>`; });
+    map = `<div class="pmap"><svg viewBox="0 0 92 92" role="img" aria-label="Where each part is in the box">${cells}<rect x="1" y="1" width="90" height="90" fill="none" stroke="#ffe600" stroke-width="2"/></svg>where the parts are</div>`;
+  }
+  const partLegend = onParts ? " · " + p.patches.map((q,j) => `<span><span style="color:${PATCH_COL[j]}">●</span> part ${PATCH_NAME[j]}, ${Math.round(q.share * 100)}%</span>`).join(" · ") : "";
+  return `<div class="ndvi" style="${map ? "" : "grid-template-columns:1fr"}"><svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="NDVI of the box through the year">${g}${lines}</svg>${map}</div>
+    <div class="muted plegend"><span><span style="color:${BOXC}">●</span> the box, ${YEAR} (median)</span> · <span><span style="color:#5d6b62;opacity:.6">▮</span> 10–90% of its pixels</span> · <span><span style="color:#1d6f8c">- -</span> ~500 m square (the grass around)</span>${show24 ? ` · <span>··· 2024</span>` : ""}${partLegend} · gaps = mostly cloudy</div>
+    <label class="muted"><input type="checkbox" id="show24" ${show24?"checked":""}> show ${PREV} (dotted)</label>
+    ${parts ? `<label class="muted" style="margin-left:10px"><input type="checkbox" id="showparts" ${showParts?"checked":""}> show the parts of the box whose curves differ</label>` : `<span class="muted" style="margin-left:10px">no part of the box has a different curve</span>`}
+    <div class="muted">Look at the images first. Use the chart for timing only: does the lower edge of the band (or a part) start low in Apr–May and drop before the dashed line in Sep–Nov? Click that month to see where. Different is not crop.</div>`;
+}
+
+function radarChart(p){
+  // Sentinel-1 VH sees through clouds: rises as a crop grows, falls at harvest; very low = standing water
+  if (!p.vh || p.vh.every(v => v == null)) return `<p class="muted">No radar curve yet (rerun step 4).</p>`;
+  const W=360,H=110,L=30,R=8,T=8,B=22, lo=-30, hi=-5, x=i=>L+(W-L-R)*i/11, y=v=>T+(H-T-B)*(1-(Math.min(hi,Math.max(lo,v))-lo)/(hi-lo));
+  let g = [-30,-25,-20,-15,-10,-5].map(v=>`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="#e4e3df"/><text x="${L-4}" y="${y(v)+4}" text-anchor="end">${v}</text>`).join("");
+  g += MONTHS.map((m,i)=>`<text x="${x(i)}" y="${H-6}" text-anchor="middle">${m}</text>`).join("");
+  let d="", pen=false; p.vh.forEach((v,i)=>{ if(v==null){pen=false;return;} d+=(pen?"L":"M")+x(i).toFixed(1)+","+y(v).toFixed(1); pen=true; });
+  const dots = p.vh.map((v,i)=> v==null?"":`<circle cx="${x(i)}" cy="${y(v)}" r="2.4" fill="#5b4a8b"/>`).join("");
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Radar backscatter through the year">${g}<path d="${d}" fill="none" stroke="#5b4a8b" stroke-width="2"/>${dots}</svg>
+    <div class="muted"><span style="color:#5b4a8b">●</span> radar VH (dB), the box, ${YEAR}: sees through clouds; rises as a crop grows, drops at harvest; very low = standing water · gaps = no radar pass that month ${CFG.radar_note ?? "(Aweil has none Jan–Apr 2025)"}</div>`;
+}
+
+// Copernicus Browser (EO Browser was shut down), Sentinel-2 true colour, the config's image month (September in South Sudan): peak green-up
+const copernicus = p => `https://browser.dataspace.copernicus.eu/?zoom=16&lat=${p.lat}&lng=${p.lon}`
+  + `&fromTime=${YEAR}-${IM}-01T00:00:00.000Z&toTime=${YEAR}-${IM}-${IM_END}T23:59:59.999Z&datasetId=S2_L2A_CDAS&layerId=1_TRUE_COLOR`;
+function esriTitle(p){
+  const e = p.esri_date;
+  if (!e) return "High-resolution image (date unknown: check Wayback)";
+  // 2025 = the season we label; Jan-Mar 2026 = just after its harvest, 2025 fields still visible
+  const NEXT = YEAR + 1, UNTIL = CFG.after_harvest_until || "04-01";
+  const when = e.date < `${YEAR}-01-01` ? ["olddate", `before ${YEAR}: field shapes only`]
+    : e.date < `${NEXT}-01-01` ? ["seasondate", `taken in ${YEAR}: shows this season`]
+    : e.date < `${NEXT}-${UNTIL}` ? ["seasondate", `just after the ${YEAR} harvest: shows ${YEAR} fields`]
+    : ["olddate", `after ${YEAR}: field shapes only`];
+  return `High-resolution image, <span class="${when[0]}">${e.date}</span>${e.source?` · ${e.source}`:""}${e.res_m?` · ${e.res_m} m`:""} <span class="${when[0]}">(${when[1]})</span>`;
+}
+
+// share of the high-res image width taken by the 510 m Sentinel-2 tile (51 pixels of 10 m)
+function s2Pct(p){
+  const half = p.esri_half_deg || 0.003;
+  return (100 * 510 / (2 * half * 111320 * Math.cos(p.lat * Math.PI / 180))).toFixed(1);
+}
+let ovOp = safe.get("cropland-ovop", 50);         // opacity of the Sentinel-2 colours over the high-res image, %
+
+function boxPct(p){
+  // share of the high-res image width taken by the box; the image spans 2 * esri_half_deg degrees
+  const half = p.esri_half_deg || 0.003;
+  return (100 * BOX_M / (2 * half * 111320 * Math.cos(p.lat * Math.PI / 180))).toFixed(1);
+}
+
+// spots drawn on the images: in a 153 px month tile the box starts at pixel 15 (x3 = 45) and a spot is 3 pixels (x3 = 9)
+let showSpots = safe.get("cropland-showspots", true);
+const spotsOn = p => false;                      // small spots dropped (see report); overlays kept off
+function stripSpots(p){
+  if (!spotsOn(p)) return "";
+  let r = "";
+  for (let m = 0; m < 12; m++) p.spots.forEach((q,j) => {
+    r += `<rect x="${(m % 6) * 157 + 45 + q.col * 9 - .5}" y="${Math.floor(m / 6) * 157 + 45 + q.row * 9 - .5}" width="10" height="10" fill="none" stroke="#000" stroke-width="2.6"/>`
+       + `<rect x="${(m % 6) * 157 + 45 + q.col * 9 - .5}" y="${Math.floor(m / 6) * 157 + 45 + q.row * 9 - .5}" width="10" height="10" fill="none" stroke="${PATCH_COL[j]}" stroke-width="1.4"/>`; });
+  return `<svg viewBox="0 0 938 310" preserveAspectRatio="none" aria-hidden="true">${r}</svg>`;
+}
+function hiresSpots(p){
+  if (!spotsOn(p)) return "";
+  const b = +boxPct(p), k = 21 / 3;
+  return p.spots.map((q,j) => `<div class="spotmark" style="border-color:${PATCH_COL[j]};left:${50 - b / 2 + b * q.col / k}%;top:${50 - b / 2 + b * q.row / k}%;width:${b / k}%;height:${b / k}%">${j + 1}</div>`).join("");
+}
+
+function radios(name, values, cur, disabled){
+  return `<div class="opts">${values.map(([v,t,k])=>`<label><input type="radio" name="${name}" value="${v}" ${cur===v?"checked":""} ${disabled?"disabled":""}>${t||v}${k?` <kbd>${k}</kbd>`:""}</label>`).join("")}</div>`;
+}
+
+function preload(p){
+  if (!p) return;
+  [`${YEAR}_tc`, `${YEAR}_fc`, `${PREV}_tc`, `${PREV}_fc`].forEach(s => { new Image().src = `img/${p.id}_${s}.webp`; });
+  new Image().src = p.esri;
+}
+
+function nextCue(){
+  if (ans.cover !== "open") return -1;
+  const i = CUES.findIndex(([k]) => !ans[k]);
+  return (i === 4 && suggest(ans)?.[0] === "crop") ? -1 : i;       // 2024 cue not needed once a-d say crop
+}
+
+function applyKey(){
+  // pre-fill label, reason and confidence from the key, unless the labeller changed them by hand
+  const s = suggest(ans);
+  if (s && !ans._manual){ ans.label = s[0]; ans.reason = s[1]; ans.confidence = s[2]; }
+  // no field in the box -> no cropland; a share filled in that way is cleared again if the label becomes crop/fallow
+  if (ans.label === "not crop"){ ans.crop_share = "0"; ans._share_auto = true; }
+  else if (ans._share_auto){ delete ans.crop_share; delete ans._share_auto; }
+  ans.key_suggestion = s ? s[0] : "";
+}
+
+function render(){
+  safe.set("cropland-last", {set:setSel.value, who:whoSel.value});
+  const pts = points();
+  if (!whoSel.value){ app.innerHTML = `<div class="empty">Choose your name at the top to start.</div>`; prog(); return; }
+  if (!pts.length){ app.innerHTML = `<div class="empty">No points assigned to ${whoSel.value} in this set.</div>`; prog(); return; }
+  idx = Math.max(0, Math.min(idx, pts.length-1));
+  const p = pts[idx], s = suggest(ans), nc = nextCue(), gated = ans.cover && ans.cover !== "open";
+  app.innerHTML = `
+  <main>
+    <div>
+      <div class="card strip">
+        <h3>${p.id} · yellow square = the ${BOX_M} m × ${BOX_M} m box you label: crop if there is cropland anywhere in it · ${view==="tc"?"true colour":"false colour (vegetation = red)"} <kbd>V</kbd></h3>
+        ${p.box_m === BOX_M ? "" : `<div class="banner" style="margin:4px 0">The greenness curve here is still the old one (centre pixel only) and the radar curve is missing. Don't label this set until step 4 is rerun: <code>python cropland/04_image_strips.py ${setSel.value}</code>.</div>`}
+        <div class="yr"><b>${YEAR}</b>, the year you label</div>
+        <div class="mwrap"><img class="mstrip" src="img/${p.id}_${YEAR}_${view}.webp" alt="Monthly Sentinel-2 images, ${YEAR}">${stripSpots(p)}</div>
+        <div class="y24"><div class="yr">${PREV}, only to recognise fallow (cue e)</div>
+        <div class="mwrap"><img class="mstrip" src="img/${p.id}_${PREV}_${view}.webp" alt="Monthly Sentinel-2 images, ${PREV}">${stripSpots(p)}</div></div>
+        
+      </div>
+      <div class="row2">
+        <div class="card"><h3>Greenness (NDVI)</h3>${chart(p)}<h3 style="margin-top:10px">Radar (through clouds)</h3>${radarChart(p)}</div>
+        <div class="card hires"><h3>${esriTitle(p)}</h3>
+          <div class="frame"><img src="${p.esri}" alt="Esri World Imagery around the point"><div class="boxmark" style="width:${boxPct(p)}%;height:${boxPct(p)}%"></div>${hiresSpots(p)}</div>
+          <p class="links muted"><a href="${p.wayback}" target="_blank" rel="noopener">Wayback (dates)</a><a href="${p.google}" target="_blank" rel="noopener">Google Maps</a><a href="${copernicus(p)}" target="_blank" rel="noopener">Copernicus (${MON3[+IM - 1]} ${YEAR})</a></p>
+          <p class="muted">The yellow square is the ${BOX_M} m box. Fields move between years: trust shapes, not what grew.</p></div>
+      </div>
+      <div class="card" style="margin-top:14px"><h3>All points (${pts.length})${later().size?` · <span style="color:var(--warn)">${later().size} to come back to</span>`:""}</h3><div class="list">${pts.map((q,i)=>`<button data-i="${i}" class="${labels[q.id]?.label?"done":""} ${labels[q.id]?.label==="crop"?"crop":""} ${later().has(q.id)?"later":""} ${i===idx?"cur":""}">${q.id}</button>`).join("")}</div></div>
+    </div>
+    <form class="card" id="form">
+      <h3>Labelling key · ${p.lat.toFixed(5)}, ${p.lon.toFixed(5)}</h3>
+      <p class="muted" style="margin:0 0 4px">${AREA_NOTE[p.area] || AREA_NOTE.pilot}</p>
+      <div class="q ${!ans.cover?"next":""}"><p>1. Is there open land (field or grass) anywhere in the ${BOX_M} m box?</p>${radios("cover", COVER, ans.cover)}</div>
+      ${CUES.map(([k,t],i)=>`<div class="q ${gated?"off":""} ${i===nc?"next":""}"><p>${t}</p>${radios(k,[["yes"],["no"],["can't tell"]],ans[k],gated)}</div>`).join("")}
+      <div class="sugg ${s? (s[0]==="crop"?"crop":s[0]==="fallow"?"fallow":s[0]==="unsure"?"unsure":"no") : ""}">${s ? `Key says <b>${s[0]}</b>${s[1]?` (${s[1]})`:""}, confidence ${s[2]}.${ans._manual&&ans.label!==s[0]?" <b>You changed it</b>: say why in the notes.":""}` : "Answer the questions; the label fills in by itself."}</div>
+      <div class="q final"><p><b>Label</b></p>${radios("label", LABELS.map(([v,k])=>[v,v,k]), ans.label)}</div>
+      <div class="q ${(ans.label==="crop"||ans.label==="fallow") && !ans.crop_share ? "next" : ""}"><p><b>About how much of the box is cropland</b> (crop + fallow fields together)?</p>${radios("crop_share", SHARES, ans.crop_share)}</div>
+      <div class="q"><p>If not crop, what is the box mostly</p>${radios("reason",[["water"],["settlement"],["trees/shrub"],["grass/bush"],["other"]],ans.reason)}</div>
+      <div class="q"><p>Confidence</p>${radios("confidence",[["1","1 guess","1"],["2","2 fairly sure","2"],["3","3 sure","3"]],ans.confidence)}</div>
+      <div class="q"><p>Notes (why, if you changed the label or are unsure)</p><textarea id="notes" rows="2" style="width:100%">${ans.notes||""}</textarea></div>
+      <div class="nav"><button type="button" id="prev">← Back</button><button type="submit" class="primary">Save &amp; next ⏎</button></div>
+      <p class="muted" id="msg"></p>
+    </form>
+  </main>`;
+  const form = $("form");
+  form.addEventListener("change", e => {
+    const n = e.target.name, v = e.target.value;
+    if (!n) return;
+    setAnswer(n, v, true);
+  });
+  $("notes").addEventListener("input", e => { ans.notes = e.target.value; });
+  form.addEventListener("submit", e => { e.preventDefault(); save(); });
+  $("prev").onclick = () => move(-1);
+  app.querySelectorAll(".list button").forEach(b => b.onclick = () => { idx = +b.dataset.i; load(); });
+  app.querySelectorAll('input[name="lineview"]').forEach(r => r.onchange = e => { lineView = e.target.value; safe.set("cropland-view", lineView); render(); });
+  if ($("showspots")) $("showspots").onchange = e => { showSpots = e.target.checked; safe.set("cropland-showspots", showSpots); render(); };
+  if ($("showparts")) $("showparts").onchange = e => { showParts = e.target.checked; safe.set("cropland-parts", showParts); render(); };
+  if ($("show24")) $("show24").onchange = e => { show24 = e.target.checked; safe.set("cropland-show24", show24); render(); };
+  app.querySelectorAll("img.mstrip").forEach(im => im.onclick = e => {
+    // which month tile was clicked: 6 x 2 tiles of 153 px with 4 px gaps in a 938 x 310 image
+    const r = im.getBoundingClientRect(), sx = im.naturalWidth / r.width;
+    const col = Math.min(5, Math.floor((e.clientX - r.left) * sx / 157)), row = Math.min(1, Math.floor((e.clientY - r.top) * sx / 157));
+    zoom(row * 6 + col);
+  });
+  preload(pts[idx+1]);
+  prog();
+}
+
+function setAnswer(n, v, fromClick){
+  if (n === "cover"){
+    ans.cover = v;
+    if (v !== "open") CUES.forEach(([k]) => ans[k] = "no");          // exclusive: other cover -> cues are no
+    else if (CUES.every(([k]) => ans[k] === "no")) CUES.forEach(([k]) => delete ans[k]);
+  } else if (["label","reason","confidence"].includes(n)){
+    ans[n] = v; ans._manual = true;
+  } else if (n === "crop_share"){
+    ans.crop_share = v; delete ans._share_auto;
+  } else ans[n] = v;
+  applyKey(); render();
+}
+
+const SERVER = LOCAL_SERVER;     // opened via label_server.py; elsewhere labels stay in this browser
+const COLS = ["id","lat","lon","area","labeller","label","reason","confidence","cover","cue_a_bare","cue_b_greenup","cue_c_harvest","cue_d_shape","cue_e_crop2024","key_suggestion","overridden","minutes","notes","saved_at","unit","box_west","box_south","box_east","box_north","crop_share"];
+// corners of the labelled box in degrees (WGS84): BOX_M/2 each way from the point, the same 10 m grid as 04_image_strips.py
+function boxCorners(p){
+  const hx = BOX_M / 2 / (111320 * Math.cos(p.lat * Math.PI / 180)), hy = BOX_M / 2 / 110540, f = v => +v.toFixed(6);
+  return {box_west: f(p.lon - hx), box_south: f(p.lat - hy), box_east: f(p.lon + hx), box_north: f(p.lat + hy)};
+}
+async function fromServer(){
+  if (!SERVER || !whoSel.value) return null;
+  try { const r = await fetch(`/api/labels?set=${setSel.value}&who=${encodeURIComponent(whoSel.value)}`); return r.ok ? await r.json() : null; }
+  catch(e){ return null; }
+}
+async function toServer(){
+  const rows = points().filter(p => labels[p.id]?.label).map(p => Object.assign({}, labels[p.id], {id:p.id, lat:p.lat, lon:p.lon, area:p.area||"", labeller:whoSel.value}, boxCorners(p)));
+  try {
+    const r = await fetch("/api/labels", {method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify({set:setSel.value, who:whoSel.value, rows})});
+    if (!r.ok) throw new Error(await r.text());
+    status(`Saved to labels/${setSel.value}_labels_${whoSel.value}.csv`);
+  } catch(e){ banner("Could not reach the label server. Your labels are kept in this browser; restart label_server.py, then save again."); }
+}
+function status(t){ const m = $("msg"); if (m) m.textContent = t; }
+
+async function load(){
+  labels = safe.get(key(), {});
+  const disk = await fromServer();
+  if (disk) labels = Object.assign({}, labels, disk);          // the file on disk wins
+  const pts = points(); idx = Math.max(0, Math.min(idx, pts.length-1));
+  ans = pts.length ? Object.assign({}, labels[pts[idx].id] || {}) : {};
+  started = Date.now(); render();
+}
+
+function save(){
+  const p = points()[idx];
+  if (!ans.label){ $("msg").textContent = "Answer the key (or choose a label) first."; return; }
+  if ((ans.label === "crop" || ans.label === "fallow") && (!ans.crop_share || ans.crop_share === "0")){
+    $("msg").textContent = "Say about how much of the box is cropland (keys 6–9): a crop or fallow box has some."; return; }
+  const rec = Object.assign({}, ans);
+  delete rec._share_auto;
+  rec.overridden = (rec.key_suggestion && rec.label !== rec.key_suggestion) ? 1 : 0;
+  rec.minutes = ((+(labels[p.id]?.minutes || 0)) + (Date.now()-started)/60000).toFixed(2);
+  rec.saved_at = new Date().toISOString();
+  rec.unit = `${BOX_M}m`;
+  labels[p.id] = rec;
+  const fl = later(); if (fl.delete(p.id)) setLater(fl);
+  if (!safe.set(key(), labels) && !SERVER) banner("This browser can't save. Export now and after every point.");
+  if (SERVER) toServer();
+  else { sinceExport++; if (sinceExport >= 20) banner(`You have ${sinceExport} labels since your last export. Press Export CSV, or run label_server.py to save automatically.`); }
+  move(1);
+}
+
+function move(d){
+  const n = points().length;
+  if (idx + d < 0 || idx + d >= n){
+    if (d > 0){ const fl = [...later()]; banner(fl.length ? `That was the last point. You marked ${fl.length} to come back to (orange in the list): ${fl.join(", ")}.` : "That was the last point. Export your CSV."); }
+    return;
+  }
+  idx += d; load();
+}
+
+// "come back later": per labeller, kept in this browser only (a convenience, not a label)
+const laterKey = () => `cropland-later-${setSel.value}-${whoSel.value}`;
+function later(){ return new Set(safe.get(laterKey(), [])); }
+function setLater(s){ safe.set(laterKey(), [...s]); }
+function toggleLater(){
+  const p = points()[idx]; if (!p) return;
+  const fl = later();
+  if (fl.has(p.id)){ fl.delete(p.id); setLater(fl); render(); return; }
+  fl.add(p.id); setLater(fl); move(1);
+}
+
+// enlarged month: 2025 and 2024 side by side, pixels kept sharp
+let zm = 0;
+function zoom(m){
+  zm = (m + 12) % 12;
+  const p = points()[idx], names = "January February March April May June July August September October November December".split(" ");
+  $("zoombody").innerHTML = `<h3>${p.id} · ${names[zm]} · ${view==="tc"?"true colour":"false colour"} <kbd>V</kbd> · <kbd>←</kbd><kbd>→</kbd> month · yellow square = the ${BOX_M} m box</h3>
+    <div class="zoomgrid"><div><div class="yr"><b>${YEAR}</b></div><canvas id="z25" width="459" height="459"></canvas></div><div><div class="yr">${PREV}</div><canvas id="z24" width="459" height="459"></canvas></div>
+    <div><div class="yr ovctl"><b>${YEAR} over the high-res image</b> <kbd>H</kbd><input type="range" id="ovop" min="0" max="100" value="${ovOp}" aria-label="Opacity of the Sentinel-2 colours"><span id="ovval">${ovOp}%</span></div>
+      <div class="ovframe"><img src="${p.esri}" alt="Esri high-resolution image around the point"><canvas id="zov" width="459" height="459" style="width:${s2Pct(p)}%;height:${s2Pct(p)}%;opacity:${ovOp/100}"></canvas><div class="boxmark" style="width:${boxPct(p)}%;height:${boxPct(p)}%"></div></div>
+      <div class="muted">${p.esri_date ? `high-res taken ${p.esri_date.date}` : "high-res date unknown"} · slider: 0% = only high-res, 100% = only Sentinel-2</div></div></div>`;
+  $("ovop").oninput = e => setOv(+e.target.value);
+  [["z25", String(YEAR)], ["z24", String(PREV)]].forEach(([cid, yr]) => {
+    const img = new Image();
+    img.onload = () => { const c = $(cid).getContext("2d"); c.imageSmoothingEnabled = false;
+      c.drawImage(img, (zm % 6) * 157, Math.floor(zm / 6) * 157, 153, 153, 0, 0, 459, 459);
+      if (yr === String(YEAR)){ const o = $("zov").getContext("2d"); o.imageSmoothingEnabled = false;
+        o.drawImage(img, (zm % 6) * 157, Math.floor(zm / 6) * 157, 153, 153, 0, 0, 459, 459); }
+      if (spotsOn(p)) p.spots.forEach((q,j) => { const x = (45 + q.col * 9) * 3, y = (45 + q.row * 9) * 3;
+        c.lineWidth = 4; c.strokeStyle = "#000"; c.strokeRect(x, y, 27, 27);
+        c.lineWidth = 2; c.strokeStyle = PATCH_COL[j]; c.strokeRect(x, y, 27, 27);
+        c.font = "bold 13px sans-serif"; c.fillStyle = "#fff"; c.fillText(j + 1, x + 2, y - 3); }); };
+    img.src = `img/${p.id}_${yr}_${view}.webp`;
+  });
+  if (!$("zoomdlg").open) $("zoomdlg").showModal();
+}
+function setOv(v){
+  ovOp = v; safe.set("cropland-ovop", v);
+  if ($("zov")) $("zov").style.opacity = v / 100;
+  if ($("ovval")) $("ovval").textContent = v + "%";
+  if ($("ovop")) $("ovop").value = v;
+}
+let ovLast = 50;
+$("zprev").onclick = () => zoom(zm - 1);
+$("znext").onclick = () => zoom(zm + 1);
+$("zclose").onclick = () => $("zoomdlg").close();
+
+function banner(t){ $("banner").innerHTML = t ? `<div class="banner">${t}</div>` : ""; }
+
+function prog(){
+  const pts = points(), done = pts.filter(p => labels[p.id]?.label).length, fl = later().size;
+  $("prog").textContent = whoSel.value ? `${done} / ${pts.length} labelled${fl ? ` · ${fl} to come back to` : ""}` : "";
+}
+
+document.addEventListener("keydown", e => {
+  if (e.target.tagName === "TEXTAREA" || e.ctrlKey || e.metaKey || e.altKey) return;
+  if ($("exdlg").open) return;
+  const k = e.key.toLowerCase();
+  if ($("zoomdlg").open){
+    if (k === "arrowleft") zoom(zm - 1);
+    else if (k === "arrowright") zoom(zm + 1);
+    else if (k === "v"){ view = view === "tc" ? "fc" : "tc"; render(); zoom(zm); }
+    else if (k === "h"){ if (ovOp > 0){ ovLast = ovOp; setOv(0); } else setOv(ovLast || 50); }
+    else return;                                  // Esc closes the dialog by itself
+    e.preventDefault(); return;
+  }
+  const cover = {w:"water", b:"settlement", t:"trees", o:"open"}[k];
+  const lab = {c:"crop", f:"fallow", x:"not crop", u:"unsure"}[k];
+  if (cover){ setAnswer("cover", cover); }
+  else if ("ynk".includes(k) && k.length === 1){
+    const i = nextCue(); if (i >= 0) setAnswer(CUES[i][0], {y:"yes", n:"no", k:"can't tell"}[k]);
+  }
+  else if (lab){ setAnswer("label", lab); }
+  else if ("123".includes(k) && k.length === 1){ setAnswer("confidence", k); }
+  else if (SHARE_KEY[k] !== undefined){ setAnswer("crop_share", SHARE_KEY[k]); }
+  else if (k === "enter"){ save(); }
+  else if (k === "arrowleft" || k === "backspace"){ move(-1); }
+  else if (k === "arrowright"){ move(1); }
+  else if (k === "v"){ view = view === "tc" ? "fc" : "tc"; render(); }
+  else if (k === "r"){ ans = {}; render(); }
+  else if (k === "l"){ toggleLater(); }
+  else return;
+  e.preventDefault();
+});
+
+$("export").onclick = () => {
+  if (!whoSel.value) return;
+  const cols = COLS;
+  const esc = v => { v = v==null ? "" : String(v); return /[",\n]/.test(v) ? `"${v.replace(/"/g,'""')}"` : v; };
+  const rows = points().map(p => { const a = Object.assign({}, labels[p.id] || {}, boxCorners(p)); return cols.map(c => esc(c==="id"?p.id : c==="lat"?p.lat : c==="lon"?p.lon : c==="labeller"?whoSel.value : c==="area"?(p.area||"") : a[c])).join(","); });
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(new Blob([cols.join(",")+"\n"+rows.join("\n")+"\n"], {type:"text/csv"}));
+  link.download = `${setSel.value}_labels_${whoSel.value}.csv`;
+  link.click();
+  sinceExport = 0; banner("");
+};
+
+$("examples").onclick = () => {
+  const guide = `<h3>What each label means</h3>
+    <p>You label the <b>${BOX_M} m × ${BOX_M} m yellow box</b>, not the centre pixel. The box counts as crop if there is cropland <b>anywhere</b> in it, even one small field.</p>
+    <p>${HELP.crop}
+    ${HELP.fallow}
+    <b>not crop</b>: no field anywhere in the box: only grass, bush, trees, water, settlement. Say what the box mostly is.<br>
+    <b>unsure</b>: images missing or unreadable. Write why.</p>
+    <p>Then say <b>about how much of the box is cropland</b> (crop and fallow fields together): under 10%, 10–25%, 25–50% or over 50%. A rough guess is fine: this is what makes the area estimate right, because "any crop in the box" alone counts the whole box. The patch shares in the greenness chart help.</p>
+    <p class="muted">Use the greenness chart: the box is split into patches whose curves differ, and the small map shows where each one is. A field in a box of grass gets its own line (bare in spring, early drop at harvest). Click a month to see it large.</p>
+    <p class="muted">Traps: a dark, irregular burn (Nov–Feb) is not tilled soil. Wild grass also greens up in Jul; the harvest drop is the difference.</p>`;
+  const ex = EXAMPLES.length ? EXAMPLES.map(x => `<div class="ex"><div><b>${x.label}</b><br><span class="muted">${x.id}</span></div><div><img src="img/${x.id}_${YEAR}_tc.webp" alt="${x.label} example, ${YEAR}"><p class="muted">${x.note||""}</p></div></div>`).join("")
+    : `<p class="muted">No examples yet: see <code>examples.js</code>.</p>`;
+  $("exbody").innerHTML = guide + "<h3>Examples</h3>" + ex;
+  $("exdlg").showModal();
+};
+$("exclose").onclick = () => $("exdlg").close();
+
+$("mode").textContent = SERVER ? " · auto-saving to disk" : " · offline: saved in this browser, export at the end";
+setSel.onchange = () => { idx = 0; load(); };
+whoSel.onchange = () => { idx = 0; load(); };
+load();
+})();
+</script>
+</body>
+</html>

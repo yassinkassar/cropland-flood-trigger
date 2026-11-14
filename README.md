@@ -64,15 +64,6 @@ raw_data/cropland/              saved Earth Engine outputs
 deliverables/cropland_report/   figures, tables, report, poster, dashboard and the 2022 flood map
 ```
 
-## Team
-
-A group project in the TU/e JBG060 Capstone Data Challenge (September–October 2026), with the Zero Hunger Lab (Tilburg University) and ZOA International.
-
-- **Yassin Abdelkassar**: the exploratory analysis of the public maps, the evaluation (area intervals and their simulation check, error analysis, robustness checks), the model comparison, the flood overlay and trigger hindcast, the national map, the dashboard, the report figures and the one-notebook pipeline; extended the features, estimators and labelling tool; co-wrote the report.
-- **Matteo Melis**: the core pipeline's first version: the method, the stratified sample, the labelling tool and its server, the features, the label merge, the estimators and the rule fitting.
-- **Marc Volpe-Prignano Garcia**: extended the labelling tool and its images.
-- **All five of us**, with **Matei Berari** and **Wei Jin**, labelled 180 boxes each and wrote the report and the poster.
-
 ## Data and licences
 
 - **Code:** MIT ([LICENSE](LICENSE)). **Our labels, tables and figures:** CC BY 4.0.
